@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.aothmane.opentrainer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "3.1"
+        versionCode = 8
+        versionName = "3.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

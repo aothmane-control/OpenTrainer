@@ -5,6 +5,14 @@ All notable changes to OpenTrainer will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.1] - 2026-12-30
+
+### Fixed
+- **Workout History Memory & Performance:** Fixed high memory usage and main-thread blocking when loading old workouts by parsing only summary metadata using `JsonReader` and loading history lists off the main thread on `Dispatchers.IO`.
+
+### Technical
+- **Version:** Updated to 3.1.1 (versionCode=8, versionName="3.1.1"), APK OpenTrainer-3.1.1.apk
+
 ## [3.1] - 2026-11-22
 
 ### Added - Compact Workout Layout
