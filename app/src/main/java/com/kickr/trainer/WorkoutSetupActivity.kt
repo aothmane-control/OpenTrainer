@@ -6,6 +6,7 @@
 package com.kickr.trainer
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -28,6 +29,7 @@ import com.kickr.trainer.model.WorkoutType
 import com.kickr.trainer.utils.SavedTrainerStorage
 import com.kickr.trainer.utils.SavedWorkoutStorage
 import com.kickr.trainer.utils.applyEdgeToEdgeInsets
+import com.kickr.trainer.utils.setupDropdownStyling
 import kotlin.math.roundToInt
 
 class WorkoutSetupActivity : AppCompatActivity() {
@@ -175,6 +177,7 @@ class WorkoutSetupActivity : AppCompatActivity() {
         savedTrainers = storage.loadAll()
         val trainer = storage.lastConnected ?: savedTrainers.firstOrNull() ?: return
         trainerSelector.setSimpleItems(savedTrainers.map { it.name }.toTypedArray())
+        trainerSelector.setupDropdownStyling()
         trainerSelector.setOnItemClickListener { _, _, position, _ ->
             selectTrainer(savedTrainers[position])
         }

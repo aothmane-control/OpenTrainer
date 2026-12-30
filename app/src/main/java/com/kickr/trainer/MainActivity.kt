@@ -10,6 +10,8 @@ import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Build
@@ -18,9 +20,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Button
+import android.widget.Filterable
+import android.widget.ListAdapter
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
@@ -61,6 +66,7 @@ import com.kickr.trainer.utils.formatWorkoutTime
 import com.kickr.trainer.utils.fitGrades
 import com.kickr.trainer.utils.profileLineDataSet
 import com.kickr.trainer.utils.useThemeColors
+import com.kickr.trainer.utils.setupDropdownStyling
 import kotlinx.coroutines.launch
 import android.util.Log
 import java.io.File
@@ -89,6 +95,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var workoutLauncher: View
     private lateinit var savedWorkoutLayout: TextInputLayout
     private lateinit var savedWorkoutSelector: MaterialAutoCompleteTextView
+    private var themeNightMode = 0
+    private var isRecreatingForTheme = false
     private lateinit var startSavedWorkoutButton: Button
     private var selectedWorkoutName: String? = null
     private val savedWorkoutStorage by lazy { SavedWorkoutStorage(this) }
@@ -236,6 +244,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        themeNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         
         // Before setContentView(), which creates the map
         RouteMap.configure(this)
@@ -1717,14 +1726,38 @@ class MainActivity : AppCompatActivity() {
             ?: savedWorkoutStorage.lastStartedName?.takeIf { it in workouts }
             ?: workouts.keys.firstOrNull()
         savedWorkoutSelector.setSimpleItems(workouts.keys.toTypedArray())
+        savedWorkoutSelector.setupDropdownStyling()
         savedWorkoutSelector.setText(selectedWorkoutName ?: getString(R.string.no_workouts_available), false)
         savedWorkoutLayout.isEnabled = workouts.isNotEmpty()
         startSavedWorkoutButton.isEnabled = workouts.isNotEmpty()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        handleNightModeChange(newConfig.uiMode)
+    }
+
+    private fun handleNightModeChange(uiMode: Int): Boolean {
+        val newNightMode = uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (newNightMode == themeNightMode || isRecreatingForTheme) return false
+        if (!canRecreateForThemeChange()) return false
+        isRecreatingForTheme = true
+        recreate()
+        return true
+    }
+
+    private fun canRecreateForThemeChange(): Boolean =
+        !isWorkoutPreview &&
+            activeWorkout == null &&
+            bluetoothService.connectionState.value is KickrBluetoothService.ConnectionState.Disconnected &&
+            !bluetoothService.isScanning.value
+
     override fun onResume() {
         super.onResume()
         mapView.onResume()
+        if (handleNightModeChange(resources.configuration.uiMode)) {
+            return
+        }
         if (!isWorkoutPreview) {
             refreshSavedWorkouts()
             // They may have been changed on the rider and bike settings screen
