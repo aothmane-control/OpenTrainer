@@ -6,6 +6,8 @@
 package com.kickr.trainer.utils
 
 import android.content.Context
+import android.util.JsonReader
+import android.util.JsonToken
 import android.util.Log
 import com.kickr.trainer.model.WorkoutDataPoint
 import com.kickr.trainer.model.WorkoutHistory
@@ -75,7 +77,7 @@ class WorkoutStorageManager(private val context: Context) {
             // Create filename with timestamp
             val file = File(getHistoryDirectory(), fileNameFor(history.startTime))
             
-            file.writeText(json.toString(2))
+            file.writeText(json.toString())
             Log.d(TAG, "Saved workout history to: ${file.absolutePath}")
             
             return file
@@ -131,12 +133,70 @@ class WorkoutStorageManager(private val context: Context) {
         }
     }
     
+    private fun loadWorkoutSummary(file: File): WorkoutHistory? {
+        try {
+            var startTime: Long? = null
+            var endTime: Long? = null
+            var workoutType: String? = null
+            var workoutName: String? = null
+            var totalDistance: Double? = null
+            var averagePower: Double? = null
+            var activeDurationSeconds: Int? = null
+
+            JsonReader(file.bufferedReader()).use { reader ->
+                reader.beginObject()
+                while (reader.hasNext()) {
+                    when (reader.nextName()) {
+                        "startTime" -> startTime = reader.nextLong()
+                        "endTime" -> endTime = reader.nextLong()
+                        "workoutType" -> workoutType = reader.nextString()
+                        "workoutName" -> workoutName = reader.nextString()
+                        "totalDistance" -> totalDistance = reader.nextDouble()
+                        "averagePower" -> averagePower = reader.nextDouble()
+                        "activeDurationSeconds" -> {
+                            activeDurationSeconds = if (reader.peek() == JsonToken.NULL) {
+                                reader.nextNull()
+                                null
+                            } else {
+                                reader.nextInt()
+                            }
+                        }
+                        else -> reader.skipValue()
+                    }
+                }
+                reader.endObject()
+            }
+
+            return WorkoutHistory(
+                startTime = startTime ?: return null,
+                endTime = endTime ?: return null,
+                workoutType = workoutType ?: return null,
+                workoutName = workoutName ?: return null,
+                dataPoints = emptyList(),
+                totalDistance = totalDistance ?: return null,
+                averagePower = averagePower ?: return null,
+                maxPower = 0,
+                averageSpeed = 0.0,
+                maxSpeed = 0f,
+                averageCadence = 0.0,
+                averageHeartRate = 0.0,
+                activeDurationSeconds = activeDurationSeconds,
+                file = file
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error loading workout summary from ${file.name}", e)
+            return null
+        }
+    }
+
+    // Loads only the summary fields needed by the history list (dataPoints and unused stats stay empty/zero).
+    // Use loadWorkoutHistory(file) for the full workout record.
     fun getAllWorkoutHistories(): List<WorkoutHistory> {
         val histories = mutableListOf<WorkoutHistory>()
         val dir = getHistoryDirectory()
         
         dir.listFiles()?.filter { it.extension == "json" }?.forEach { file ->
-            loadWorkoutHistory(file)?.let { histories.add(it) }
+            loadWorkoutSummary(file)?.let { histories.add(it) }
         }
         
         return histories.sortedByDescending { it.startTime }

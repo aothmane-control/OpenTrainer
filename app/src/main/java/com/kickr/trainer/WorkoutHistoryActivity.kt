@@ -13,12 +13,16 @@ import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.kickr.trainer.adapter.WorkoutHistoryAdapter
 import com.kickr.trainer.utils.WorkoutStorageManager
 import com.kickr.trainer.utils.applyEdgeToEdgeInsets
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class WorkoutHistoryActivity : AppCompatActivity() {
 
@@ -107,18 +111,21 @@ class WorkoutHistoryActivity : AppCompatActivity() {
     }
 
     private fun loadWorkoutHistory() {
-        val workouts = storageManager.getAllWorkoutHistories()
-        if (workouts.isEmpty()) {
-            emptyText.visibility = View.VISIBLE
-            historyRecyclerView.visibility = View.GONE
-        } else {
-            emptyText.visibility = View.GONE
-            historyRecyclerView.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val workouts = withContext(Dispatchers.IO) {
+                storageManager.getAllWorkoutHistories()
+            }
             historyAdapter.updateWorkouts(workouts)
+            if (workouts.isEmpty()) {
+                emptyText.visibility = View.VISIBLE
+                historyRecyclerView.visibility = View.GONE
+            } else {
+                emptyText.visibility = View.GONE
+                historyRecyclerView.visibility = View.VISIBLE
+            }
+            deleteMenuItem?.isVisible = false
+            toolbar.title = getString(R.string.workout_history_title)
         }
-        historyAdapter.clearSelection()
-        deleteMenuItem?.isVisible = false
-        toolbar.title = getString(R.string.workout_history_title)
     }
 
     private fun openWorkoutSummary(workout: com.kickr.trainer.model.WorkoutHistory) {
@@ -149,9 +156,4 @@ class WorkoutHistoryActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Reload in case workouts were deleted
-        loadWorkoutHistory()
-    }
 }
